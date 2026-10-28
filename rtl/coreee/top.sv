@@ -94,7 +94,7 @@ module maindec(input logic [6:0] op,
                 7'b1100011: controls = 11'b0_10_0_0_00_1_01_0; // beq
                 7'b0010011: controls = 11'b1_00_1_0_00_0_10_0; // I–type ALU
                 7'b1101111: controls = 11'b1_11_0_0_10_0_00_1; // jal
-                default: controls = 11'bx_xx_x_x_xx_x_xx_x; // ???
+                default: controls = 11'b0_00_0_0_00_0_00_0; // ???
             endcase
 endmodule
 
@@ -164,32 +164,34 @@ module datapath(input logic clk, reset,
 
     flopenr #(32) pc(.clk(clk), .reset(reset), .en(~StallF), .d(PCF_n), .q(PCF));
     
-    flopenr #(32) fd_0(.clk(clk), .reset(reset || FlushD), .en(~StallD), .d(Instr), .q(InstrD));
+    flopenrc #(32) fd_0(.clk(clk), .reset(reset), .clear(FlushD), .en(~StallD), .d(Instr), .q(InstrD));
     flopenr #(32) fd_1(.clk(clk), .reset(reset), .en(~StallD), .d(PCF), .q(PCD));
     flopenr #(32) fd_2(.clk(clk), .reset(reset), .en(~StallD), .d(PCPlus4F), .q(PCPlus4D));
 
-    flopr #(1) de_0(.clk(clk), .reset(reset || FlushE), .d(RegWriteD), .q(RegWriteE));
-    flopr #(2) de_1(.clk(clk), .reset(reset || FlushE), .d(ResultSrcD), .q(ResultSrcE));
-    flopr #(1) de_2(.clk(clk), .reset(reset || FlushE), .d(MemWriteD), .q(MemWriteE));
-    flopr #(1) de_3(.clk(clk), .reset(reset || FlushE), .d(JumpD), .q(JumpE));
-    flopr #(1) de_4(.clk(clk), .reset(reset || FlushE), .d(BranchD), .q(BranchE));
-    flopr #(3) de_5(.clk(clk), .reset(reset || FlushE), .d(ALUControlD), .q(ALUControlE));
-    flopr #(1) de_6(.clk(clk), .reset(reset || FlushE), .d(ALUSrcD), .q(ALUSrcE));
-    flopr #(32) de_7(.clk(clk), .reset(reset || FlushE), .d(ReadData1), .q(RD1E));
-    flopr #(32) de_8(.clk(clk), .reset(reset || FlushE), .d(ReadData2), .q(RD2E));
+    floprc #(1) de_0(.clk(clk), .reset(reset), .clear(FlushE), .d(RegWriteD), .q(RegWriteE));
+    floprc #(2) de_1(.clk(clk), .reset(reset), .clear(FlushE), .d(ResultSrcD), .q(ResultSrcE));
+    floprc #(1) de_2(.clk(clk), .reset(reset), .clear(FlushE), .d(MemWriteD), .q(MemWriteE));
+    floprc #(1) de_3(.clk(clk), .reset(reset), .clear(FlushE), .d(JumpD), .q(JumpE));
+    floprc #(1) de_4(.clk(clk), .reset(reset), .clear(FlushE), .d(BranchD), .q(BranchE));
+    floprc #(3) de_5(.clk(clk), .reset(reset), .clear(FlushE), .d(ALUControlD), .q(ALUControlE));
+    floprc #(1) de_6(.clk(clk), .reset(reset), .clear(FlushE), .d(ALUSrcD), .q(ALUSrcE));
+    floprc #(32) de_7(.clk(clk), .reset(reset), .clear(FlushE), .d(ReadData1), .q(RD1E));
+    floprc #(32) de_8(.clk(clk), .reset(reset), .clear(FlushE), .d(ReadData2), .q(RD2E));
     flopr #(32) de_9(.clk(clk), .reset(reset), .d(PCD), .q(PCE));
-    flopr #(5) de_10(.clk(clk), .reset(reset || FlushE), .d(Rs1D), .q(Rs1E));
-    flopr #(5) de_11(.clk(clk), .reset(reset || FlushE), .d(Rs2D), .q(Rs2E));
-    flopr #(5) de_12(.clk(clk), .reset(reset || FlushE), .d(RdD), .q(RdE));
-    flopr #(32) de_13(.clk(clk), .reset(reset || FlushE), .d(ImmExtD), .q(ImmExtE));
+    floprc #(5) de_10(.clk(clk), .reset(reset), .clear(FlushE), .d(Rs1D), .q(Rs1E));
+    floprc #(5) de_11(.clk(clk), .reset(reset), .clear(FlushE), .d(Rs2D), .q(Rs2E));
+    floprc #(5) de_12(.clk(clk), .reset(reset), .clear(FlushE), .d(RdD), .q(RdE));
+    floprc #(32) de_13(.clk(clk), .reset(reset), .clear(FlushE), .d(ImmExtD), .q(ImmExtE));
     flopr #(32) de_14(.clk(clk), .reset(reset), .d(PCPlus4D), .q(PCPlus4E));
 
     flopr #(1) em_0(.clk(clk), .reset(reset), .d(RegWriteE), .q(RegWriteM));
     flopr #(2) em_1(.clk(clk), .reset(reset), .d(ResultSrcE), .q(ResultSrcM));
-    flopr #(32) em_2(.clk(clk), .reset(reset), .d(ALUResult), .q(ALUResultM));
-    flopr #(32) em_3(.clk(clk), .reset(reset), .d(WriteDataE), .q(WriteDataM));
-    flopr #(5) em_4(.clk(clk), .reset(reset), .d(RdE), .q(RdM));
-    flopr #(32) em_5(.clk(clk), .reset(reset), .d(PCPlus4E), .q(PCPlus4M));
+    flopr #(1) em_2(.clk(clk), .reset(reset), .d(MemWriteE), .q(MemWriteM));
+    flopr #(32) em_3(.clk(clk), .reset(reset), .d(ALUResult), .q(ALUResultM));
+    flopr #(32) em_4(.clk(clk), .reset(reset), .d(WriteDataE), .q(WriteDataM));
+    flopr #(5) em_5(.clk(clk), .reset(reset), .d(RdE), .q(RdM));
+    flopr #(32) em_6(.clk(clk), .reset(reset), .d(PCPlus4E), .q(PCPlus4M));
+
 
     flopr #(1) mw_0(.clk(clk), .reset(reset), .d(RegWriteM), .q(RegWriteW));
     flopr #(2) mw_1(.clk(clk), .reset(reset), .d(ResultSrcM), .q(ResultSrcW));
@@ -241,6 +243,18 @@ module extend(
     end
 endmodule
 
+module floprc #(parameter WIDTH = 8)(
+    input logic clk, reset, clear,
+    input logic [WIDTH-1:0] d,
+
+    output logic [WIDTH-1:0] q);
+
+    always_ff @(posedge clk, posedge reset)
+        if (reset) q <= 0;
+        else if (clear) q <= 0;
+        else q <= d;
+endmodule
+
 module flopr #(parameter WIDTH = 8)(
     input logic clk, reset,
     input logic [WIDTH-1:0] d,
@@ -260,6 +274,18 @@ module flopenr #(parameter WIDTH = 8)(
 
     always_ff @(posedge clk, posedge reset)
         if (reset) q <= 0;
+        else if (en) q <= d;
+endmodule
+
+module flopenrc #(parameter WIDTH = 8)(
+    input logic clk, reset, en, clear,
+    input logic [WIDTH-1:0] d,
+
+    output logic [WIDTH-1:0] q);
+
+    always_ff @(posedge clk, posedge reset)
+        if (reset) q <= 0;
+        else if (clear) q <= 0;
         else if (en) q <= d;
 endmodule
 
@@ -372,9 +398,9 @@ module hazardunit(
     logic lwStall;
 
     assign ForwardAE[1] = ((Rs1E == RdM) & RegWriteM) & (Rs1E != 0);
-    assign ForwardAE[0] = ((Rs1E == RdW) & RegWriteW) & (Rs1E != 0);
+    assign ForwardAE[0] = ((Rs1E == RdW) & RegWriteW) & (Rs1E != 0) & ~ForwardAE[1];
     assign ForwardBE[1] = ((Rs2E == RdM) & RegWriteM) & (Rs2E != 0);
-    assign ForwardBE[0] = ((Rs2E == RdW) & RegWriteW) & (Rs2E != 0);
+    assign ForwardBE[0] = ((Rs2E == RdW) & RegWriteW) & (Rs2E != 0) & ~ForwardBE[1];
 
     assign lwStall = ResultSrcE_0 & ((Rs1D == RdE) | (Rs2D == RdE)) & (RdE != 5'b0);
     assign StallF = lwStall;
@@ -397,10 +423,9 @@ module regfile(
     assign ReadData1 = (a1 == 5'b0) ? 32'b0 : rf[a1];
     assign ReadData2 = (a2 == 5'b0) ? 32'b0 : rf[a2];
 
-    always_ff @(posedge clk) begin 
-        if ((WriteEnable3) && (a3 != 5'b0))
+    always_ff @(negedge clk)
+        if (WriteEnable3 && (a3 != 5'b0))
             rf[a3] <= WriteData3;
-    end
 endmodule
 
 module imem(input logic [31:0] a,
@@ -419,5 +444,7 @@ module dmem(input logic clk, we,
     always_ff @(posedge clk)
         if (we) RAM[a[31:2]] <= wd;
 endmodule
+
+
 
 
