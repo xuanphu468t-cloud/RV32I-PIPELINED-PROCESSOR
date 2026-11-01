@@ -143,7 +143,7 @@ module datapath(input logic clk, reset,
         logic PCSrcE;
         logic StallF, StallD, FlushD, FlushE; 
         logic [1:0] ForwardAE, ForwardBE;
-        logic [31:0] PCF_n, PCD, PCE, PCPlus4F, PCPlus4D, PCPlus4M, PCPlus4E, PCPlus4W, PCTargetE;
+        logic [31:0] PCF_n, PCD, PCPlus4F, PCPlus4F_0, PCPlus4D, PCPlus4M, PCPlus4E, PCPlus4W, PCTargetE_0, PCTargetE, PCTargetD;
         logic [31:0] ImmExtD, ImmExtE;
         logic [4:0] RdD, RdM, RdW, RdE;
         logic [31:0] RD1E, RD2E;
@@ -160,13 +160,14 @@ module datapath(input logic clk, reset,
         logic [2:0] ALUControlE;
         logic ALUSrcE;
         logic [31:0] ALUResult, ALUResultW;
-
+        logic taken_n, BPD, BPE;
+        logic BranchNE, TakenE;
 
     flopenr #(32) pc(.clk(clk), .reset(reset), .en(~StallF), .d(PCF_n), .q(PCF));
     
     flopenrc #(32) fd_0(.clk(clk), .reset(reset), .clear(FlushD), .en(~StallD), .d(Instr), .q(InstrD));
     flopenr #(32) fd_1(.clk(clk), .reset(reset), .en(~StallD), .d(PCF), .q(PCD));
-    flopenr #(32) fd_2(.clk(clk), .reset(reset), .en(~StallD), .d(PCPlus4F), .q(PCPlus4D));
+    flopenr #(32) fd_2(.clk(clk), .reset(reset), .en(~StallD), .d(PCPlus4F_0), .q(PCPlus4D));
 
     floprc #(1) de_0(.clk(clk), .reset(reset), .clear(FlushE), .d(RegWriteD), .q(RegWriteE));
     floprc #(2) de_1(.clk(clk), .reset(reset), .clear(FlushE), .d(ResultSrcD), .q(ResultSrcE));
@@ -177,13 +178,15 @@ module datapath(input logic clk, reset,
     floprc #(1) de_6(.clk(clk), .reset(reset), .clear(FlushE), .d(ALUSrcD), .q(ALUSrcE));
     floprc #(32) de_7(.clk(clk), .reset(reset), .clear(FlushE), .d(ReadData1), .q(RD1E));
     floprc #(32) de_8(.clk(clk), .reset(reset), .clear(FlushE), .d(ReadData2), .q(RD2E));
-    flopr #(32) de_9(.clk(clk), .reset(reset), .d(PCD), .q(PCE));
+    flopr #(32) de_9(.clk(clk), .reset(reset), .d(PCTargetD), .q(PCTargetE_0));
     floprc #(5) de_10(.clk(clk), .reset(reset), .clear(FlushE), .d(Rs1D), .q(Rs1E));
     floprc #(5) de_11(.clk(clk), .reset(reset), .clear(FlushE), .d(Rs2D), .q(Rs2E));
     floprc #(5) de_12(.clk(clk), .reset(reset), .clear(FlushE), .d(RdD), .q(RdE));
     floprc #(32) de_13(.clk(clk), .reset(reset), .clear(FlushE), .d(ImmExtD), .q(ImmExtE));
     flopr #(32) de_14(.clk(clk), .reset(reset), .d(PCPlus4D), .q(PCPlus4E));
-
+    floprc #(1) de_15(.clk(clk), .reset(reset), .clear(FlushE), .d(BPD), .q(BPE));
+    floprc #(1) de_16(.clk(clk), .reset(reset), .clear(FlushE), .d(InstrD[12]), .q(BranchNE));
+    
     flopr #(1) em_0(.clk(clk), .reset(reset), .d(RegWriteE), .q(RegWriteM));
     flopr #(2) em_1(.clk(clk), .reset(reset), .d(ResultSrcE), .q(ResultSrcM));
     flopr #(1) em_2(.clk(clk), .reset(reset), .d(MemWriteE), .q(MemWriteM));
@@ -201,22 +204,29 @@ module datapath(input logic clk, reset,
     flopr #(32) mw_5(.clk(clk), .reset(reset), .d(PCPlus4M), .q(PCPlus4W));
 
     alu alu(.SrcAE(SrcAE), .SrcBE(SrcBE), .ALUControl(ALUControlE), .ALUResultM(ALUResult), .ZeroE(ZeroE));
-    prefixadder add_F(.a(PCF), .b(32'b100), .cin(1'b0), .s(PCPlus4F));
-    prefixadder add_E(.a(PCE), .b(ImmExtE), .cin(1'b0), .s(PCTargetE));
+    prefixadder add_F(.a(PCF), .b(32'b100), .cin(1'b0), .s(PCPlus4F_0));
+    prefixadder add_E(.a(PCD), .b(ImmExtD), .cin(1'b0), .s(PCTargetD));
     mux1_2 mux_F(.d1(PCTargetE), .d0(PCPlus4F), .s(PCSrcE), .y(PCF_n));
     mux1_3 mux_A(.d2(ALUResultM), .d1(ResultW), .d0(RD1E), .s(ForwardAE), .y(SrcAE));
     mux1_3 mux_B(.d2(ALUResultM), .d1(ResultW), .d0(RD2E), .s(ForwardBE), .y(WriteDataE));
     mux1_2 mux_B_2(.d1(ImmExtE), .d0(WriteDataE), .s(ALUSrcE), .y(SrcBE));
     mux1_3 mux_W(.d2(PCPlus4W), .d1(ReadDataW), .d0(ALUResultW), .s(ResultSrcW), .y(ResultW));
-    assign PCSrcE = (ZeroE & BranchE) | JumpE;
+    mux1_2 mux_prd(.d1(PCTargetD), .d0(PCPlus4F_0), .s(BPD), .y(PCPlus4F));
+    mux1_2 mux_pctg(.d1(PCPlus4E), .d0(PCTargetE_0), .s(BPE & ~(takenE & BranchE)), .y(PCTargetE));
+
+    assign takenE = BranchNE ? ~ZeroE : ZeroE;
+    assign PCSrcE = ((takenE & BranchE) ^ BPE) | JumpE;
     extend ext(.instr(InstrD[31:7]), .immsrc(ImmSrcD) , .immext(ImmExtD));
 
     regfile rf(.clk(clk), .a1(Rs1D), .a2(Rs2D), .a3(RdW), .WriteData3(ResultW), .WriteEnable3(RegWriteW), .ReadData1(ReadData1), .ReadData2(ReadData2));
 
-    hazardunit hu(.Rs1D(Rs1D), .Rs1E(Rs1E), .Rs2D(Rs2D), .Rs2E(Rs2E), .RdE(RdE), .RdM(RdM), .RdW(RdW),
+    hazardunit hu(.Rs1D(Rs1D), .Rs1E(Rs1E), .Rs2D(Rs2D), .Rs2E(Rs2E), .RdE(RdE), .RdM(RdM), .RdW(RdW), .BPD(BPD),
                     .PCSrcE(PCSrcE), .ResultSrcE_0(ResultSrcE[0]), .RegWriteM(RegWriteM), .RegWriteW(RegWriteW),
                     .StallF(StallF), .StallD(StallD), .FlushD(FlushD), .FlushE(FlushE), .ForwardAE(ForwardAE), .ForwardBE(ForwardBE));
 
+    branchpredictor bd(.clk(clk), .reset(reset), .taken(PCSrcE), .en(BranchE), .taken_n(taken_n));
+
+    assign BPD = taken_n & JumpD;
     assign Rs1D = InstrD[19:15];
     assign Rs2D = InstrD[24:20];
     assign RdD = InstrD[11:7];
@@ -391,8 +401,9 @@ endmodule
 module hazardunit(
     input logic [4:0] Rs1D, Rs1E, Rs2D, Rs2E, RdE, RdM, RdW,
     input logic PCSrcE, ResultSrcE_0, RegWriteM, RegWriteW,
+    input logic BPD,
 
-    output logic StallF, StallD, FlushD, FlushE, 
+    output logic StallF, StallD, FlushD, FlushE,
     output logic [1:0] ForwardAE, ForwardBE);
 
     logic lwStall;
@@ -406,7 +417,7 @@ module hazardunit(
     assign StallF = lwStall;
     assign StallD = lwStall;
 
-    assign FlushD = PCSrcE;
+    assign FlushD = PCSrcE | BPD;
     assign FlushE = lwStall | PCSrcE;
 endmodule
 
@@ -445,6 +456,34 @@ module dmem(input logic clk, we,
         if (we) RAM[a[31:2]] <= wd;
 endmodule
 
+module branchpredictor(
+    input logic clk, 
+    input logic reset,
+    input logic taken,
+    input logic en,
+    
+    output logic taken_n);
 
+    typedef enum logic [1:0] {S0, S1, S2, S3} statetype;
+    statetype state, next_state;
 
+    always_ff @(posedge clk or posedge reset)
+        if (reset)
+            state <= S0;
+        else if (en)
+            state <= next_state;
+    always_comb
+        case(state)
+            S0: if (taken) next_state = S0;
+                else next_state = S1;
+            S1: if (taken) next_state = S0;
+                else next_state = S2;
+            S2: if (taken) next_state = S1;
+                else next_state = S3;
+            S3: if (taken) next_state = S2;
+                else next_state = S3;
+            default: next_state = S0;
+        endcase
 
+    assign taken_n = (state == S0) | (state == S1);
+endmodule
